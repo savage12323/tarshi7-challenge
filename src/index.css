@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-cream text-ink font-body antialiased;
+  margin: 0;
+}
+
+.sticker-title {
+  -webkit-text-stroke: 7px #ffffff;
+  paint-order: stroke fill;
+  text-shadow: 2px 4px 0 rgba(24, 24, 24, 0.14);
+  transform: rotate(-2deg);
+}
+
+.btn {
+  @apply relative rounded-2xl border-[3px] border-ink px-6 py-3 font-display text-lg shadow-sticker transition-all duration-200 hover:-translate-y-[2px] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.chip {
+  @apply cursor-grab select-none rounded-xl border-[2px] border-ink bg-panel px-4 py-2 font-body font-bold shadow-[2px_3px_0_#181818] transition-transform duration-150 hover:-translate-y-1 active:cursor-grabbing;
+}
+
+.slot {
+  @apply mx-1 inline-flex min-w-[92px] items-center justify-center rounded-lg border-[2px] border-dashed border-ink bg-cream px-2 py-1 text-center align-middle font-bold transition-colors hover:bg-panel;
+}
+
+.card {
+  @apply rounded-3xl border-[3px] border-ink bg-panel p-5 shadow-soft sm:p-8;
+}
+
+@media (max-width: 640px) {
+  .sticker-title {
+    -webkit-text-stroke: 4px #ffffff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
