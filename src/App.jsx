@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { countBlanks, filledSentence, questions } from './data/questions.js'
+import { methodOptions, samples } from './data/samples.js'
 
 const TOTAL = questions.length
+const SAMPLES_TOTAL = samples.length
 
 function HomeButton({ onClick }) {
   return (
@@ -69,6 +71,9 @@ export default function App() {
   const [slots, setSlots] = useState([])
   const [feedback, setFeedback] = useState(null)
   const [locked, setLocked] = useState(false)
+  const [detectiveIndex, setDetectiveIndex] = useState(0)
+  const [detectiveStep, setDetectiveStep] = useState('filter')
+  const [detectiveScore, setDetectiveScore] = useState(0)
   const timers = useRef([])
 
   const clearTimers = useCallback(() => {
@@ -87,6 +92,9 @@ export default function App() {
     clearTimers()
     setIndex(0)
     setScore(0)
+    setDetectiveIndex(0)
+    setDetectiveStep('filter')
+    setDetectiveScore(0)
     setSlots(new Array(countBlanks(questions[0].sentence)).fill(null))
     setFeedback(null)
     setLocked(false)
@@ -122,6 +130,44 @@ export default function App() {
     setSlots((prev) => prev.map((value, i) => (i === slotIndex ? null : value)))
   }
 
+  const scheduleNextSample = (correct) => {
+    const timer = setTimeout(() => {
+      if (detectiveIndex === SAMPLES_TOTAL - 1) {
+        setScreen('result')
+        return
+      }
+      setDetectiveIndex((value) => value + 1)
+      setDetectiveStep('filter')
+      setFeedback(null)
+      setLocked(false)
+    }, correct ? 900 : 1300)
+    timers.current.push(timer)
+  }
+
+  const answerDetective = (choice) => {
+    if (locked || feedback) return
+    const sample = samples[detectiveIndex]
+    setLocked(true)
+
+    if (detectiveStep === 'filter') {
+      if (choice === 'no') {
+        setDetectiveStep('method')
+        setLocked(false)
+        return
+      }
+      const correct = sample.filtration === true
+      setFeedback({ correct, message: correct ? 'أحسنت! +1' : 'ليست الإجابة الصحيحة' })
+      if (correct) setDetectiveScore((value) => value + 1)
+      scheduleNextSample(correct)
+      return
+    }
+
+    const correct = sample.method !== null && choice === sample.method
+    setFeedback({ correct, message: correct ? 'أحسنت! +1' : 'ليست الإجابة الصحيحة' })
+    if (correct) setDetectiveScore((value) => value + 1)
+    scheduleNextSample(correct)
+  }
+
   useEffect(() => {
     if (screen !== 'game' || !question || locked || feedback) return
     if (slots.length !== blankCount || slots.some((value) => value === null)) return
@@ -133,7 +179,11 @@ export default function App() {
 
     const timer = setTimeout(() => {
       if (index === TOTAL - 1) {
-        setScreen('result')
+        setScreen('detective')
+        setDetectiveIndex(0)
+        setDetectiveStep('filter')
+        setFeedback(null)
+        setLocked(false)
         return
       }
       const nextQuestion = questions[index + 1]
@@ -175,7 +225,9 @@ export default function App() {
 
         <section className="card animate-pop text-center">
           <h2 className="font-display text-3xl">النتيجة</h2>
-          <p className="my-4 font-display text-6xl text-green">{score}/{TOTAL}</p>
+          <p className="my-4 font-display text-6xl text-green">
+            {score + detectiveScore}/{TOTAL + SAMPLES_TOTAL}
+          </p>
 
           <div className="border-t-2 border-dashed border-ink/25 pt-5 text-right">
             <h3 className="mb-3 font-bold">الإجابات الصحيحة</h3>
@@ -197,6 +249,83 @@ export default function App() {
             العودة للرئيسية
           </button>
         </div>
+      </div>
+    )
+  }
+
+  if (screen === 'detective') {
+    const sample = samples[detectiveIndex]
+    return (
+      <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 px-5 py-6">
+        <header className="flex items-center justify-between gap-3">
+          <HomeButton onClick={goHome} />
+          <div className="flex gap-2 text-sm font-bold sm:text-base">
+            <span className="rounded-full border-[2px] border-ink bg-panel px-3 py-1">
+              العينة {detectiveIndex + 1}/{SAMPLES_TOTAL}
+            </span>
+            <span className="rounded-full border-[2px] border-ink bg-orange px-3 py-1">
+              النقاط {detectiveScore}
+            </span>
+          </div>
+        </header>
+
+        <main key={sample.id} className="card animate-fadeUp flex-1">
+          <p className="mb-1 text-sm font-bold text-ink/60">المحقق</p>
+
+          <div className="mb-5 rounded-xl border-[2px] border-ink bg-cream p-4">
+            <p className="font-display text-2xl">{sample.name}</p>
+            <p className="mt-1 text-sm text-ink/70">{sample.description}</p>
+          </div>
+
+          <p className="text-lg font-bold sm:text-xl">
+            {detectiveStep === 'filter' ? 'هل ينفع الترشيح لفصل هذه العينة؟' : 'ما الطريقة المناسبة؟'}
+          </p>
+
+          <div className="mt-6 flex flex-wrap gap-3">
+            {detectiveStep === 'filter' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => answerDetective('yes')}
+                  disabled={locked || Boolean(feedback)}
+                  className="btn bg-green text-white"
+                >
+                  نعم
+                </button>
+                <button
+                  type="button"
+                  onClick={() => answerDetective('no')}
+                  disabled={locked || Boolean(feedback)}
+                  className="btn bg-coral text-white"
+                >
+                  لا
+                </button>
+              </>
+            ) : (
+              methodOptions.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => answerDetective(option)}
+                  disabled={locked || Boolean(feedback)}
+                  className="chip"
+                >
+                  {option}
+                </button>
+              ))
+            )}
+          </div>
+
+          {feedback && (
+            <div
+              className={`mt-6 animate-pop rounded-xl border-[2px] border-ink px-4 py-2 text-center font-bold text-white ${
+                feedback.correct ? 'bg-green' : 'bg-coral'
+              }`}
+            >
+              {feedback.message}
+            </div>
+          )}
+        </main>
       </div>
     )
   }
