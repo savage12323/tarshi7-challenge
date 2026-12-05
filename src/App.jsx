@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { countBlanks, filledSentence, questions } from './data/questions.js'
 import { methodOptions, samples } from './data/samples.js'
+import { messages, pickMessage } from './data/messages.js'
 
 const TOTAL = questions.length
 const SAMPLES_TOTAL = samples.length
@@ -74,12 +75,20 @@ export default function App() {
   const [detectiveIndex, setDetectiveIndex] = useState(0)
   const [detectiveStep, setDetectiveStep] = useState('filter')
   const [detectiveScore, setDetectiveScore] = useState(0)
+  const [finalMessage, setFinalMessage] = useState('')
   const timers = useRef([])
+  const lastMessage = useRef(null)
 
   const clearTimers = useCallback(() => {
     timers.current.forEach(clearTimeout)
     timers.current = []
   }, [])
+
+  const nextMessage = (list) => {
+    const message = pickMessage(list, lastMessage.current)
+    lastMessage.current = message
+    return message
+  }
 
   const goHome = useCallback(() => {
     clearTimers()
@@ -95,6 +104,8 @@ export default function App() {
     setDetectiveIndex(0)
     setDetectiveStep('filter')
     setDetectiveScore(0)
+    setFinalMessage('')
+    lastMessage.current = null
     setSlots(new Array(countBlanks(questions[0].sentence)).fill(null))
     setFeedback(null)
     setLocked(false)
@@ -133,6 +144,10 @@ export default function App() {
   const scheduleNextSample = (correct) => {
     const timer = setTimeout(() => {
       if (detectiveIndex === SAMPLES_TOTAL - 1) {
+        const total = score + detectiveScore + (correct ? 1 : 0)
+        const ratio = total / (TOTAL + SAMPLES_TOTAL)
+        const list = ratio >= 0.8 ? messages.finalHigh : ratio >= 0.5 ? messages.finalMedium : messages.finalLow
+        setFinalMessage(nextMessage(list))
         setScreen('result')
         return
       }
@@ -156,14 +171,14 @@ export default function App() {
         return
       }
       const correct = sample.filtration === true
-      setFeedback({ correct, message: correct ? 'أحسنت! +1' : 'ليست الإجابة الصحيحة' })
+      setFeedback({ correct, message: correct ? nextMessage(messages.correct) : nextMessage(messages.wrong) })
       if (correct) setDetectiveScore((value) => value + 1)
       scheduleNextSample(correct)
       return
     }
 
     const correct = sample.method !== null && choice === sample.method
-    setFeedback({ correct, message: correct ? 'أحسنت! +1' : 'ليست الإجابة الصحيحة' })
+    setFeedback({ correct, message: correct ? nextMessage(messages.correct) : nextMessage(messages.wrong) })
     if (correct) setDetectiveScore((value) => value + 1)
     scheduleNextSample(correct)
   }
@@ -174,7 +189,7 @@ export default function App() {
 
     const correct = slots.every((value, i) => value === question.answer[i])
     setLocked(true)
-    setFeedback({ correct, message: correct ? 'أحسنت! +1' : 'ليست الإجابة الصحيحة' })
+    setFeedback({ correct, message: correct ? nextMessage(messages.correct) : nextMessage(messages.wrong) })
     if (correct) setScore((value) => value + 1)
 
     const timer = setTimeout(() => {
@@ -227,6 +242,9 @@ export default function App() {
           <h2 className="font-display text-3xl">النتيجة</h2>
           <p className="my-4 font-display text-6xl text-green">
             {score + detectiveScore}/{TOTAL + SAMPLES_TOTAL}
+          </p>
+          <p className="mb-4 animate-pop text-sm font-bold text-ink/70 sm:text-base">
+            {finalMessage}
           </p>
 
           <div className="border-t-2 border-dashed border-ink/25 pt-5 text-right">
