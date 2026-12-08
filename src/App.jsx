@@ -6,6 +6,13 @@ import { messages, pickMessage } from './data/messages.js'
 const TOTAL = questions.length
 const SAMPLES_TOTAL = samples.length
 
+function formatDuration(ms) {
+  const totalSeconds = Math.floor(ms / 1000)
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
 function HomeButton({ onClick }) {
   return (
     <button
@@ -76,13 +83,32 @@ export default function App() {
   const [detectiveStep, setDetectiveStep] = useState('filter')
   const [detectiveScore, setDetectiveScore] = useState(0)
   const [finalMessage, setFinalMessage] = useState('')
+  const [elapsed, setElapsed] = useState(0)
   const timers = useRef([])
   const lastMessage = useRef(null)
+  const startAt = useRef(null)
+  const tickRef = useRef(null)
 
   const clearTimers = useCallback(() => {
     timers.current.forEach(clearTimeout)
     timers.current = []
   }, [])
+
+  const stopTimer = useCallback(() => {
+    if (tickRef.current) {
+      clearInterval(tickRef.current)
+      tickRef.current = null
+    }
+  }, [])
+
+  const startTimer = useCallback(() => {
+    stopTimer()
+    startAt.current = Date.now()
+    setElapsed(0)
+    tickRef.current = setInterval(() => {
+      if (startAt.current) setElapsed(Date.now() - startAt.current)
+    }, 250)
+  }, [stopTimer])
 
   const nextMessage = (list) => {
     const message = pickMessage(list, lastMessage.current)
@@ -92,13 +118,15 @@ export default function App() {
 
   const goHome = useCallback(() => {
     clearTimers()
+    stopTimer()
     setScreen('home')
     setFeedback(null)
     setLocked(false)
-  }, [clearTimers])
+  }, [clearTimers, stopTimer])
 
   const startGame = useCallback(() => {
     clearTimers()
+    startTimer()
     setIndex(0)
     setScore(0)
     setDetectiveIndex(0)
@@ -110,9 +138,12 @@ export default function App() {
     setFeedback(null)
     setLocked(false)
     setScreen('game')
-  }, [clearTimers])
+  }, [clearTimers, startTimer])
 
-  useEffect(() => () => clearTimers(), [clearTimers])
+  useEffect(() => () => {
+    clearTimers()
+    stopTimer()
+  }, [clearTimers, stopTimer])
 
   const question = questions[index]
   const blankCount = question ? countBlanks(question.sentence) : 0
@@ -148,6 +179,8 @@ export default function App() {
         const ratio = total / (TOTAL + SAMPLES_TOTAL)
         const list = ratio >= 0.8 ? messages.finalHigh : ratio >= 0.5 ? messages.finalMedium : messages.finalLow
         setFinalMessage(nextMessage(list))
+        stopTimer()
+        if (startAt.current) setElapsed(Date.now() - startAt.current)
         setScreen('result')
         return
       }
@@ -243,9 +276,10 @@ export default function App() {
           <p className="my-4 font-display text-6xl text-green">
             {score + detectiveScore}/{TOTAL + SAMPLES_TOTAL}
           </p>
-          <p className="mb-4 animate-pop text-sm font-bold text-ink/70 sm:text-base">
+          <p className="mb-2 animate-pop text-sm font-bold text-ink/70 sm:text-base">
             {finalMessage}
           </p>
+          <p className="mb-4 font-bold">الوقت: {formatDuration(elapsed)}</p>
 
           <div className="border-t-2 border-dashed border-ink/25 pt-5 text-right">
             <h3 className="mb-3 font-bold">الإجابات الصحيحة</h3>
@@ -277,12 +311,15 @@ export default function App() {
       <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 px-5 py-6">
         <header className="flex items-center justify-between gap-3">
           <HomeButton onClick={goHome} />
-          <div className="flex gap-2 text-sm font-bold sm:text-base">
+          <div className="flex flex-wrap justify-end gap-2 text-sm font-bold sm:text-base">
             <span className="rounded-full border-[2px] border-ink bg-panel px-3 py-1">
               العينة {detectiveIndex + 1}/{SAMPLES_TOTAL}
             </span>
             <span className="rounded-full border-[2px] border-ink bg-orange px-3 py-1">
               النقاط {detectiveScore}
+            </span>
+            <span className="rounded-full border-[2px] border-ink bg-panel px-3 py-1">
+              الوقت {formatDuration(elapsed)}
             </span>
           </div>
         </header>
@@ -352,12 +389,15 @@ export default function App() {
     <div className="mx-auto flex min-h-screen w-full max-w-2xl flex-col gap-6 px-5 py-6">
       <header className="flex items-center justify-between gap-3">
         <HomeButton onClick={goHome} />
-        <div className="flex gap-2 text-sm font-bold sm:text-base">
+        <div className="flex flex-wrap justify-end gap-2 text-sm font-bold sm:text-base">
           <span className="rounded-full border-[2px] border-ink bg-panel px-3 py-1">
             المرحلة {index + 1}/{TOTAL}
           </span>
           <span className="rounded-full border-[2px] border-ink bg-orange px-3 py-1">
             النقاط {score}
+          </span>
+          <span className="rounded-full border-[2px] border-ink bg-panel px-3 py-1">
+            الوقت {formatDuration(elapsed)}
           </span>
         </div>
       </header>
